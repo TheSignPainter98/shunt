@@ -43,7 +43,7 @@ export F = (type_spec, fn) ->
   n_return_types = #return_types
   check_returns = (...) ->
     for i = 1, n_return_types
-      err = return_types[i]\check select i, ...
+      err = return_types[i]\check (select i, ...)
       if err?
         error "return value #{i} incorrect: #{err} (checking #{fn_type})", 2
     for i = n_return_types+1, (select '#', ...)
@@ -605,7 +605,7 @@ class Primitive using Is
 
   __tostring: => @name
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != @name
       return "incorrect type: expected #{@name} but got #{type value} (#{repr value})"
     nil
@@ -614,13 +614,13 @@ class Any using Is
   __tostring: =>
     'any'
 
-  check: (value) => nil
+  check: (value, depth=0) => nil
 
 class Some using Is
   __tostring: =>
     'some'
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if value?
       return nil
     return "incorrect type: expected some but got nil"
@@ -628,7 +628,7 @@ class Never using Is
   __tostring: =>
     '!'
 
-  check: (value) => 'never expected a value here'
+  check: (value, depth=0) => 'never expected a value here'
 
 class UserType using Is
   new: (@name) =>
@@ -636,15 +636,13 @@ class UserType using Is
 
   __tostring: => @name
 
-  check: (value) =>
+  check: (value, depth=0) =>
     @cached_type ??= user_types[@name]
     if not @cached_type?
       return "cannot typecheck: type #{@name} not defined"
-    if check_depth >= MAX_CHECKER_DEPTH
+    if depth >= MAX_CHECKER_DEPTH
       return "type checker recursed too many times (#{MAX_CHECKER_DEPTH} times). If this is okay, increase the MAX_CHECKER_DEPTH"
-    check_depth += 1
-    err = @cached_type\check value
-    check_depth -= 1
+    err = @cached_type\check value, depth + 1
     err
 
 class SingletonType using Is
@@ -652,7 +650,7 @@ class SingletonType using Is
 
   __tostring: => @name
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != 'table'
       return "incorrect type: expected table #{@name}"
     if value != @value
@@ -665,7 +663,7 @@ class BooleanType using Is
   __tostring: =>
     tostring @value
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != 'boolean'
       return "incorrect type: expected boolean but got #{type value}"
     if value != @value
@@ -678,7 +676,7 @@ class NumberType using Is
   __tostring: =>
     tostring @value
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != 'number'
       return "incorrect type: expected number but got #{type value}"
     if value != @value
@@ -691,7 +689,7 @@ class StringType using Is
   __tostring: =>
     "\"#{@content}\""
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != 'string'
       return "incorrect type: expected string but got #{type value}"
     if value != @content
@@ -700,9 +698,9 @@ class StringType using Is
 
 class Optional using Is
   new: (@inner_type) =>
-  check: (value) =>
+  check: (value, depth=0) =>
     if value?
-      return @inner_type\check value
+      return @inner_type\check value, depth + 1
     nil
 
 class Array using Is
@@ -715,14 +713,14 @@ class Array using Is
   __tostring: =>
     "[#{@elem_type}]"
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
     if type(value) != 'table'
       return "incorrect type: expected table but got #{type value}"
     count = 0
     for k, v in ipairs value
-      err = @elem_type\check v
+      err = @elem_type\check v, depth + 1
       if err?
         return err
       count += 1
@@ -741,13 +739,13 @@ class Tuple using Is
     elem_type_reprs = [ tostring elem_type for elem_type in *@elem_types ]
     "(#{table.concat elem_type_reprs, ', '})"
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
     if type(value) != 'table'
       return "incorrect type: expected table but got #{type value}"
     for i = 1, #@elem_types
-      err = @elem_types[i]\check value[i]
+      err = @elem_types[i]\check value[i], depth + 1
       if err?
         return err
     nil
@@ -763,7 +761,7 @@ class Struct using Is
     field_reprs = [ tostring field for field in *@fields ]
     "{#{table.concat field_reprs, ', '}}"
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if @_table_like
       ty = type value
       if 'table' != ty and 'string' != ty and (not getmetatable(value)? or not getmetatable(value).__index?)
@@ -773,11 +771,11 @@ class Struct using Is
         return "incorrect type: expected table but got #{type value}"
 
     if @metatable_type?
-      err = @metatable_type\check getmetatable(value)
+      err = @metatable_type\check getmetatable(value), depth + 1
       if err?
         return err
     for field in *@fields
-      err = field.type\check value[field.name]
+      err = field.type\check value[field.name], depth + 1
       if err?
         return err
     nil
@@ -799,21 +797,21 @@ class Set using Is
   __tostring: =>
     "{#{@elem_type}}"
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
     if type(value) != 'table'
       return "incorrect type: expected table but got #{type value}"
 
     if @metatable_type?
-      err = @metatable_type\check getmetatable(value)
+      err = @metatable_type\check getmetatable(value), depth + 1
       if err?
         return err
 
     for k, v in next, value
       if not v
         return "incorrect type: expected a truthy value but got #{v}"
-      err = @elem_type\check k
+      err = @elem_type\check k, depth + 1
       if err?
         return err
     nil
@@ -828,22 +826,22 @@ class Mapping using Is
   __tostring: =>
     "{#{@in_type} -> #{@out_type}}"
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
     if type(value) != 'table'
       return "incorrect type: expected table but got #{type value}"
 
     if @metatable_type?
-      err = @metatable_type\check getmetatable(value)
+      err = @metatable_type\check getmetatable(value), depth + 1
       if err?
         return err
 
     for k, v in next, value
-      err = @in_type\check k
+      err = @in_type\check k, depth + 1
       if err?
         return err
-      err = @out_type\check v
+      err = @out_type\check v, depth + 1
       if err?
         return err
     nil
@@ -896,7 +894,7 @@ class Function using Is
           [] = '...'
         [] = '>'
 
-  check: (value) =>
+  check: (value, depth=0) =>
     if type(value) != 'function'
       return "incorrect type: expected function but got #{type value}"
     nil
@@ -948,7 +946,7 @@ class Remainder using Is
   __tostring: =>
     "#{@type}..."
 
-  check: (value) =>
+  check: (value, depth=0) =>
     error 'internal error: Remainder unresolved in AST'
 
 class Disjunction using Is
@@ -959,9 +957,9 @@ class Disjunction using Is
   __tostring: =>
     table.concat [tostring ty for ty in *@types], '|'
 
-  check: (value) =>
+  check: (value, depth=0) =>
     for ty in *@types
-      err = ty\check value
+      err = ty\check value, depth + 1
       if err?
         continue
       return nil
@@ -973,15 +971,14 @@ class Conjunction using Is
   __tostring: =>
     table.concat [tostring ty for ty in *@types], '+'
 
-  check: (value) =>
+  check: (value, depth=0) =>
     for ty in *@types
-      if err := ty\check value
+      if err := ty\check value, depth + 1
         return err
     nil
 
 
 export MAX_CHECKER_DEPTH = 1000
-check_depth = 0
 user_types = {}
 export declare_type = (name, type_spec) ->
   if not name?
