@@ -130,7 +130,7 @@ export class ConfigListener
     @sm\goto 'sending_get_config_response',
       :idemp_tok
       recipient_id: pc_id
-      raw: @target.config.<raw>
+      raw: @target.config.<>.raw
 
   on_sending_get_config_response: F '() => <>', =>
     { :idemp_tok, :recipient_id, :raw } = @sm.state
@@ -163,7 +163,7 @@ export class ConfigListener
       return
 
     config.<> = {}
-    config.<raw> = raw
+    config.<>.raw = raw
     @sm\goto 'sending_set_config_response',
       :idemp_tok
       recipient_id: pc_id

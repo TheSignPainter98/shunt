@@ -11,9 +11,8 @@ export T = (type_spec, value) ->
 t_impl = (type_spec, value) ->
   if not type_spec?
     error 'cannot typecheck: no type spec provided'
-
-  checker = type_checker type_spec
-  err = check checker, value
+  parsed_type = parse type_spec
+  err = parsed_type\check value
   if err?
     error err, 2
   value
@@ -29,21 +28,6 @@ export is = (type_spec, value) ->
     err = err2
   not err?, err
 
-macro debug = (block) ->
-  if false
-    return block
-  ''
-
-export COLLECT_STATS = false
-
-type_checkers = {}
-type_checker = (type_spec) ->
-  type_checkers[type_spec] ?? do
-    -- Slow path: parse and generate checker
-    checker = (parse type_spec)\checker!\build!
-
-    type_checkers[type_spec] = checker
-    checker
 
 export F = (type_spec, fn) ->
   if skip_typechecking
@@ -59,14 +43,14 @@ export F = (type_spec, fn) ->
   n_return_types = #return_types
   check_returns = (...) ->
     for i = 1, n_return_types
-      err = check return_types[i], select i, ...
+      err = return_types[i]\check (select i, ...)
       if err?
         error "return value #{i} incorrect: #{err} (checking #{fn_type})", 2
     for i = n_return_types+1, (select '#', ...)
       checker = return_types[i]
       if not checker?
         error "function returned too many values: expected #{n_return_types} but got #{select '#', ...} (checking #{fn_type})", 2
-      err = check checker, (select i, ...)
+      err = checker\check (select i, ...)
       if err?
         error "return value #{i} incorrect: #{err} (checking #{fn_type})", 2
     ...
@@ -78,14 +62,14 @@ export F = (type_spec, fn) ->
       return fn ...
 
     for i = 1, n_param_types
-      err = check param_types[i], (select i, ...)
+      err = param_types[i]\check (select i, ...)
       if err?
         error "argument #{i} incorrect: #{err} (checking #{fn_type})", 3
     for i = n_param_types+1, select '#', ...
       checker = param_types[i]
       if not checker?
         error "function given too many arguments: expected #{n_param_types} but got #{select '#', ...} (checking #{fn_type})", 3
-      err = check checker, (select i, ...)
+      err = checker\check (select i, ...)
       if err?
         error "argument #{i} incorrect: #{err} (checking #{fn_type})", 3
 
@@ -178,7 +162,7 @@ export class Parser
     while options[i]
       option = options[i]
       if option.token == next_token.type
-        return if action = option.action
+        return if action := option.action
           action!
         else
           @expect option.token
@@ -317,7 +301,7 @@ class TypeSpecParser extends Parser
         ty = 'methods'
       error "#{ty} cannot be table-like"
 
-    for ty in *types[,-1]
+    for ty in *types[1, #types - 1]
       if ty\is Remainder
         error 'varargs can only be declared at end of a param type list'
 
@@ -344,7 +328,7 @@ class TypeSpecParser extends Parser
           types = @parse_repeat_separated @\parse_function_io_type, T_COMMA, separator_trails_before: T_ANGLE_CLOSE
           @expect T_ANGLE_CLOSE
 
-          for ty in *types[,-1]
+          for ty in *types[1, #types - 1]
             if ty\is Remainder
               error 'variable returns can only be declared at end of a return type list'
 
@@ -470,59 +454,59 @@ class Lexer
     @peeked = nil
     @tokens = coroutine.wrap ->
       while @index <= #type_spec
-        ty, value, bytes_consumed = if match = type_spec\match '^%-%-[^\r\n]*', @index
+        ty, value, bytes_consumed = if match := type_spec\match '^%-%-[^\r\n]*', @index
           nil, nil, #match
-        else if whitespace = type_spec\match '^[ \t\r\n]+', @index
+        else if whitespace := type_spec\match '^[ \t\r\n]+', @index
           nil, nil, #whitespace
-        else if match = type_spec\match '^%(', @index
+        else if match := type_spec\match '^%(', @index
           T_PAREN_OPEN, nil, #match
-        else if match = type_spec\match '^%)', @index
+        else if match := type_spec\match '^%)', @index
           T_PAREN_CLOSE, nil, #match
-        else if match = type_spec\match '^,', @index
+        else if match := type_spec\match '^,', @index
           T_COMMA, nil, #match
-        else if match = type_spec\match '^{', @index
+        else if match := type_spec\match '^{', @index
           T_BRACE_OPEN, nil, #match
-        else if match = type_spec\match '^}', @index
+        else if match := type_spec\match '^}', @index
           T_BRACE_CLOSE, nil, #match
-        else if match = type_spec\match '^%[', @index
+        else if match := type_spec\match '^%[', @index
           T_BRACKET_OPEN, nil, #match
-        else if match = type_spec\match '^]', @index
+        else if match := type_spec\match '^]', @index
           T_BRACKET_CLOSE, nil, #match
-        else if match = type_spec\match '^:', @index
+        else if match := type_spec\match '^:', @index
           T_COLON, nil, #match
-        else if match = type_spec\match '^!', @index
+        else if match := type_spec\match '^!', @index
           T_BANG, nil, #match
-        else if match = type_spec\match '^->', @index
+        else if match := type_spec\match '^->', @index
           T_THIN_ARROW, nil, #match
-        else if match = type_spec\match '^=>', @index
+        else if match := type_spec\match '^=>', @index
           T_FAT_ARROW, nil, #match
-        else if match = type_spec\match '^%.%.%.', @index
+        else if match := type_spec\match '^%.%.%.', @index
           T_DOTDOTDOT, nil, #match
-        else if match = type_spec\match '^<', @index
+        else if match := type_spec\match '^<', @index
           T_ANGLE_OPEN, nil, #match
-        else if match = type_spec\match '^>', @index
+        else if match := type_spec\match '^>', @index
           T_ANGLE_CLOSE, nil, #match
-        else if match = type_spec\match '^?', @index
+        else if match := type_spec\match '^?', @index
           T_QUESTION, nil, #match
-        else if match = type_spec\match '^+', @index
+        else if match := type_spec\match '^+', @index
           T_PLUS, nil, #match
-        else if match = type_spec\match '^|', @index
+        else if match := type_spec\match '^|', @index
           T_PIPE, nil, #match
-        else if match = type_spec\match '^true', @index
+        else if match := type_spec\match '^true', @index
           T_BOOLEAN, true, #match
-        else if match = type_spec\match '^false', @index
+        else if match := type_spec\match '^false', @index
           T_BOOLEAN, false, #match
-        else if prefixed_name = type_spec\match '^([a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_]%.[a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_])', @index
+        else if prefixed_name := type_spec\match '^([a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_]%.[a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_])', @index
           T_PREFIXED_NAME, prefixed_name, #prefixed_name
-        else if name = type_spec\match '^([a-zA-Z_][a-zA-Z0-9_-]*[a-zA-Z0-9_])', @index
+        else if name := type_spec\match '^([a-zA-Z_][a-zA-Z0-9_-]*[a-zA-Z0-9_])', @index
           T_NAME, name, #name
-        else if number = type_spec\match '^%-?[0-9]*%.[0-9]+', @index
+        else if number := type_spec\match '^%-?[0-9]*%.[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if number = type_spec\match '^%-?[0-9]+', @index
+        else if number := type_spec\match '^%-?[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if string = type_spec\match [[^"([^"]*)"]], @index
+        else if string := type_spec\match [[^"([^"]*)"]], @index
           T_STRING, string, #string + 2
-        else if match = type_spec\match '^~', @index
+        else if match := type_spec\match '^~', @index
           T_TILDE, nil, #match
         else
           error "unexpected character '#{type_spec\sub @index, @index}' in type spec '#{type_spec}'"
@@ -614,63 +598,64 @@ prefixed_named_type = (prefixed_name) ->
 
 class Is
   is: (ty) =>
-    @.<class>.__name == ty.__base.__class.__name
+    @__class.__name == ty.__base.__class.__name
 
 class Primitive using Is
   new: (@name) =>
 
   __tostring: => @name
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, @name
+  check: (value, depth=0) =>
+    if type(value) != @name
+      return "incorrect type: expected #{@name} but got #{type value} (#{repr value})"
+    nil
 
 class Any using Is
   __tostring: =>
     'any'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    checker_builder -- No checks required.
+  check: (value, depth=0) => nil
 
 class Some using Is
   __tostring: =>
     'some'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_NON_NIL
-
+  check: (value, depth=0) =>
+    if value?
+      return nil
+    return "incorrect type: expected some but got nil"
 class Never using Is
   __tostring: =>
     '!'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_NEVER
+  check: (value, depth=0) => 'never expected a value here'
 
 class UserType using Is
   new: (@name) =>
+    @cached_type = nil
 
   __tostring: => @name
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      parsed_user_type = user_types[@name]
-      if not parsed_user_type? or checker_builder\already_building @
-        \add C_PUSH_CHECKER, @name
-      else
-        \push_building @
-        parsed_user_type\checker checker_builder
-        \pop_building @
+  check: (value, depth=0) =>
+    @cached_type ??= user_types[@name]
+    if not @cached_type?
+      return "cannot typecheck: type #{@name} not defined"
+    if depth >= MAX_CHECKER_DEPTH
+      return "type checker recursed too many times (#{MAX_CHECKER_DEPTH} times). If this is okay, increase the MAX_CHECKER_DEPTH"
+    err = @cached_type\check value, depth + 1
+    err
 
 class SingletonType using Is
   new: (@name, @value) =>
 
   __tostring: => @name
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_EQ, @value
+  check: (value, depth=0) =>
+    if type(value) != 'table'
+      return "incorrect type: expected table #{@name}"
+    if value != @value
+      return "incorrect type: expected table #{@name}"
+    nil
 
 class BooleanType using Is
   new: (@value) =>
@@ -678,10 +663,12 @@ class BooleanType using Is
   __tostring: =>
     tostring @value
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'boolean'
-      \add C_ASSERT_EQ, @value
+  check: (value, depth=0) =>
+    if type(value) != 'boolean'
+      return "incorrect type: expected boolean but got #{type value}"
+    if value != @value
+      return "incorrect type: expected boolean #{@value} but got #{value}"
+    nil
 
 class NumberType using Is
   new: (@value) =>
@@ -689,10 +676,12 @@ class NumberType using Is
   __tostring: =>
     tostring @value
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'number'
-      \add C_ASSERT_EQ, @value
+  check: (value, depth=0) =>
+    if type(value) != 'number'
+      return "incorrect type: expected number but got #{type value}"
+    if value != @value
+      return "incorrect type: expected number #{@value}"
+    nil
 
 class StringType using Is
   new: (@content) =>
@@ -700,22 +689,19 @@ class StringType using Is
   __tostring: =>
     "\"#{@content}\""
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'string'
-      \add C_ASSERT_EQ, @content
+  check: (value, depth=0) =>
+    if type(value) != 'string'
+      return "incorrect type: expected string but got #{type value}"
+    if value != @content
+      return "incorrect type: expected string '#{@content}'"
+    nil
 
 class Optional using Is
   new: (@inner_type) =>
-
-  __tostring: =>
-    "?#{@inner_type}"
-
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      inner_skip_target = \add_with_unresolved_target C_JMP_IF_NIL
-      @inner_type\checker checker_builder
-      inner_skip_target\resolve_here!
+  check: (value, depth=0) =>
+    if value?
+      return @inner_type\check value, depth + 1
+    nil
 
 class Array using Is
   new: (@elem_type) =>
@@ -727,26 +713,20 @@ class Array using Is
   __tostring: =>
     "[#{@elem_type}]"
 
-  checker: (checker_builder=CheckerBuilder!) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'table'
-      \add C_PUSH, 1
-
-      loop_start = \add_labelled C_GET_FIELD
-
-      loop_exit_target = \add_with_unresolved_target C_JMP_IF_NIL
-      @elem_type\checker checker_builder
-      \add C_POP
-      \add C_INCR
-      \add C_JMP, loop_start.index
-
-      loop_exit_target\resolve_here!
-      \add C_POP
-      \add C_DECR
-      \add C_ASSERT_LEN
-      \add C_POP
+    if type(value) != 'table'
+      return "incorrect type: expected table but got #{type value}"
+    count = 0
+    for k, v in ipairs value
+      err = @elem_type\check v, depth + 1
+      if err?
+        return err
+      count += 1
+    if #value != count
+      return "incorrect type: expected array but got table (#{repr value})"
+    nil
 
 class Tuple using Is
   new: (@elem_types) =>
@@ -759,18 +739,16 @@ class Tuple using Is
     elem_type_reprs = [ tostring elem_type for elem_type in *@elem_types ]
     "(#{table.concat elem_type_reprs, ', '})"
 
-  checker: (checker_builder=CheckerBuilder!) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'table'
-
-      for i = 1, #@elem_types
-        \add C_PUSH, i
-        \add C_GET_FIELD
-        @elem_types[i]\checker checker_builder
-        \add C_POP
-        \add C_POP
+    if type(value) != 'table'
+      return "incorrect type: expected table but got #{type value}"
+    for i = 1, #@elem_types
+      err = @elem_types[i]\check value[i], depth + 1
+      if err?
+        return err
+    nil
 
 class Struct using Is
   new: (@metatable_type, @fields) =>
@@ -783,23 +761,24 @@ class Struct using Is
     field_reprs = [ tostring field for field in *@fields ]
     "{#{table.concat field_reprs, ', '}}"
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      if @_table_like
-        \add C_ASSERT_TABLE_LIKE
-      else
-        \add C_ASSERT_PRIMITIVE, 'table'
+  check: (value, depth=0) =>
+    if @_table_like
+      ty = type value
+      if 'table' != ty and 'string' != ty and (not getmetatable(value)? or not getmetatable(value).__index?)
+        return "incorrect type: expected indexable but got #{ty}"
+    else
+      if type(value) != 'table'
+        return "incorrect type: expected table but got #{type value}"
 
-      if @metatable_type?
-        \add C_PUSH_METATABLE
-        @metatable_type\checker checker_builder
-        \add C_POP
-      for field in *@fields
-        \add C_PUSH, field.name
-        \add C_GET_FIELD
-        field\checker checker_builder
-        \add C_POP
-        \add C_POP
+    if @metatable_type?
+      err = @metatable_type\check getmetatable(value), depth + 1
+      if err?
+        return err
+    for field in *@fields
+      err = field.type\check value[field.name], depth + 1
+      if err?
+        return err
+    nil
 
 class Field using Is
   new: (@name, @type) =>
@@ -807,8 +786,6 @@ class Field using Is
   __tostring: =>
     "#{@name}: #{@type}"
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    @type\checker checker_builder
 
 class Set using Is
   new: (@metatable_type, @elem_type) =>
@@ -820,31 +797,24 @@ class Set using Is
   __tostring: =>
     "{#{@elem_type}}"
 
-  checker: (checker_builder=CheckerBuilder!) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'table'
+    if type(value) != 'table'
+      return "incorrect type: expected table but got #{type value}"
 
-      if @metatable_type?
-        \add C_PUSH_METATABLE
-        @metatable_type\checker checker_builder
-        \add C_POP
+    if @metatable_type?
+      err = @metatable_type\check getmetatable(value), depth + 1
+      if err?
+        return err
 
-      \add C_PUSH, V_NIL
-      \add C_NEXT
-
-      loop_start_label = \add_with_unresolved_target C_JMP_IF_NIL
-      \add C_ASSERT_TRUTHY
-      \add C_POP
-      @elem_type\checker checker_builder
-
-      \add C_NEXT
-      \add C_JMP, loop_start_label.index
-
-      loop_start_label\resolve_here!
-      \add C_POP
-      \add C_POP
+    for k, v in next, value
+      if not v
+        return "incorrect type: expected a truthy value but got #{v}"
+      err = @elem_type\check k, depth + 1
+      if err?
+        return err
+    nil
 
 class Mapping using Is
   new: (@metatable_type, @in_type, @out_type) =>
@@ -856,65 +826,36 @@ class Mapping using Is
   __tostring: =>
     "{#{@in_type} -> #{@out_type}}"
 
-  checker: (checker_builder=CheckerBuilder!) =>
+  check: (value, depth=0) =>
     if @_table_like
       error "table-like arrays are not supported"
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'table'
+    if type(value) != 'table'
+      return "incorrect type: expected table but got #{type value}"
 
-      if @metatable_type?
-        \add C_PUSH_METATABLE
-        @metatable_type\checker checker_builder
-        \add C_POP
+    if @metatable_type?
+      err = @metatable_type\check getmetatable(value), depth + 1
+      if err?
+        return err
 
-      \add C_PUSH, V_NIL
-      \add C_NEXT
-
-      loop_start_label = \add_with_unresolved_target C_JMP_IF_NIL
-
-      @out_type\checker checker_builder
-      \add C_POP
-      @in_type\checker checker_builder
-
-      \add C_NEXT
-      \add C_JMP, loop_start_label.index
-
-      loop_start_label\resolve_here!
-      \add C_POP
-      \add C_POP
+    for k, v in next, value
+      err = @in_type\check k, depth + 1
+      if err?
+        return err
+      err = @out_type\check v, depth + 1
+      if err?
+        return err
+    nil
 
 class Function using Is
   new: (@param_types, @return_types) =>
     @remainder_param_type = param_types.<>?.__index?!
     @remainder_return_type = return_types.<>?.__index?!
-    @_param_checkers = nil
-    @_return_checkers = nil
 
   param_checkers: =>
-    if param_checkers = @_param_checkers
-      return param_checkers
-    param_checkers = with <>: {}
-      for param_type in *@param_types
-        [] = param_type\checker!\build!
-      if @param_types.<>?
-        if remainder_type = @remainder_param_type
-          remainder_type_checker = remainder_type\checker!\build!
-          .<index> = => remainder_type_checker
-    @_param_checkers = param_checkers
-    param_checkers
+    @param_types
 
   return_checkers: =>
-    if return_checkers = @_return_checkers
-      return return_checkers
-    return_checkers = with <>: {}
-      for return_type in *@return_types
-        [] = return_type\checker!\build!
-      if @return_types.<>?
-        if remainder_type = @remainder_return_type
-          remainder_type_checker = remainder_type\checker!\build!
-          .<index> = => remainder_type_checker
-    @_return_checkers = return_checkers
-    return_checkers
+    @return_types
 
   __tostring: =>
     table.concat with {}
@@ -953,9 +894,10 @@ class Function using Is
           [] = '...'
         [] = '>'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_ASSERT_PRIMITIVE, 'function'
+  check: (value, depth=0) =>
+    if type(value) != 'function'
+      return "incorrect type: expected function but got #{type value}"
+    nil
 
 class Method extends Function
   new: (param_types, return_types) =>
@@ -1004,7 +946,7 @@ class Remainder using Is
   __tostring: =>
     "#{@type}..."
 
-  checker: (checker_builder=CheckerBuilder!) =>
+  check: (value, depth=0) =>
     error 'internal error: Remainder unresolved in AST'
 
 class Disjunction using Is
@@ -1015,25 +957,13 @@ class Disjunction using Is
   __tostring: =>
     table.concat [tostring ty for ty in *@types], '|'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      \add C_PUSH_UNION_CTX, @
-      next_variant_jump = \add_with_unresolved_target C_SET_UNION_BAIL_TARGET
-      @types[1]\checker checker_builder
-
-      ok_jumps = {}
-      for ty in *@types[2,]
-        ok_jumps[] = \add_with_unresolved_target C_JMP
-
-        next_variant_jump\resolve_here!
-        \add C_CLEAR_BAILING
-        next_variant_jump = \add_with_unresolved_target C_SET_UNION_BAIL_TARGET
-        ty\checker checker_builder
-
-      next_variant_jump\resolve_here!
-      for ok_jump in *ok_jumps
-        ok_jump\resolve_here!
-      \add C_POP_UNION_CTX
+  check: (value, depth=0) =>
+    for ty in *@types
+      err = ty\check value, depth + 1
+      if err?
+        continue
+      return nil
+    "incorrect type: expected #{tostring self} but got #{type value} (#{repr value})"
 
 class Conjunction using Is
   new: (@types) =>
@@ -1041,292 +971,14 @@ class Conjunction using Is
   __tostring: =>
     table.concat [tostring ty for ty in *@types], '+'
 
-  checker: (checker_builder=CheckerBuilder!) =>
-    with checker_builder
-      for ty in *@types
-        ty\checker checker_builder
+  check: (value, depth=0) =>
+    for ty in *@types
+      if err := ty\check value, depth + 1
+        return err
+    nil
 
-class CheckerBuilder
-  new: =>
-    @instructions = {}
-    @user_type_stack = {}
-
-  add: (op, arg='_') =>
-    @instructions[] = op
-    @instructions[] = arg
-
-  add_labelled: (op, arg='_') =>
-    label = @make_label!
-    @add op, arg
-    label
-
-  add_with_unresolved_target: (op) =>
-    label = @make_label!
-    @add op, LABEL_PLACEHOLDER
-    label
-
-  make_label: =>
-    Label @instructions
-
-  build: =>
-    @validate!
-    @instructions
-
-  validate: =>
-    for instruction in *@instructions
-      if instruction == LABEL_PLACEHOLDER
-        error "unresolved placeholder in check program:\n#{repr @instructions}"
-
-  already_building: (user_type) =>
-    for user_type_being_checked in *@user_type_stack
-      if user_type.name == user_type_being_checked.name
-        return true
-    false
-
-  push_building: (user_type) =>
-    @user_type_stack[] = user_type
-
-  pop_building: (user_type) =>
-    if @user_type_stack[#@user_type_stack] != user_type
-      error "internal error: user type stack mismanaged, expected #{user_type.name} at the top of #{repr @user_type_stack}"
-    @user_type_stack[#@user_type_stack] = nil
-
-class Label
-  new: (@instructions) =>
-    @index = #@instructions + 1
-
-  resolve_here: =>
-    @instructions[@index + 1] = #@instructions + 1
-
-C_PUSH = <tostring>: => '<push>'
-C_PUSH_METATABLE = <tostring>: => '<push-metatable>'
-C_POP = <tostring>: => '<pop>'
-C_ASSERT_NON_NIL = <tostring>: => '<assert-non-nil>'
-C_ASSERT_PRIMITIVE = <tostring>: => '<assert-primitive>'
-C_ASSERT_TABLE_LIKE = <tostring>: => '<assert-table-like>'
-C_ASSERT_TRUTHY = <tostring>: => '<assert-truthy>'
-C_ASSERT_LEN = <tostring>: => '<assert-len>'
-C_ASSERT_EQ = <tostring>: => '<assert-eq>'
-C_ASSERT_NEVER = <tostring>: => '<assert-never>'
-C_GET_FIELD = <tostring>: => '<field>'
-C_INCR = <tostring>: => '<incr>'
-C_DECR = <tostring>: => '<decr>'
-C_NEXT = <tostring>: => '<next>'
-C_JMP = <tostring>: => '<jmp>'
-C_JMP_IF_NIL = <tostring>: => '<jnil>'
-C_PUSH_CHECKER = <tostring>: => '<push-checker>'
-C_PUSH_UNION_CTX = <tostring>: => '<push-union-ctx>'
-C_CLEAR_BAILING = <tostring>: => '<clear-bailing>'
-C_SET_UNION_BAIL_TARGET = <tostring>: => '<set-union-bail-target>'
-C_POP_UNION_CTX = <tostring>: => '<pop-union-ctx>'
-V_NIL = <tostring>: => 'nil'
-
-checker_program_repr = (checker) ->
-  table.concat ["#{i}:\t#{repr checker[i]}\t#{checker[i+1]}" for i = 1, #checker, 2], '\n\t'
-
-LABEL_PLACEHOLDER = <tostring>: => '<LABEL-PLACEHOLDER>'
 
 export MAX_CHECKER_DEPTH = 1000
-stack_size = 0
-stack = {}
-keys_used = {} -- NB: this is a {number->?Key}
-num_unions = 0
-union_depths = {}
-union_bail_jumps = {}
-root_union = nil
-num_running_checkers = 0
-instruction_counts = {}
-macro check_error = (msg) ->
-  lines = with {}
-    [] = 'msg = if num_unions == 0'
-    [] = '  pretty_key_parts = {}'
-    [] = '  for i = 1, stack_size'
-    [] = '    pretty_key_parts[] = keys_used[i] -- Compact'
-    [] = '  if #pretty_key_parts > 0'
-    [] = '    pretty_key = "(at field .#{table.concat pretty_key_parts, "."})"'
-    [] = "    #{msg} .. ' ' .. pretty_key"
-    [] = '  else'
-    [] = "    #{msg}"
-    [] = 'else'
-    [] = '  nil'
-
-    [] = 'new_size = union_depths[num_unions] ?? 0'
-    [] = 'for i = new_size + 1, stack_size'
-    [] = '  stack[i] = nil'
-    [] = 'stack_size = new_size'
-
-    [] = 'if num_unions == initial_unions'
-    [] = '  return msg'
-    [] = 'pc = union_bail_jumps[num_unions] - 2'
-    [] = 'bailing = true'
-  table.concat lines, '\n'
-check = (check_prog, value, root=true) ->
-  $debug do
-    if root
-      print '='\rep 80
-    else
-      print '-'\rep 80
-
-  if root
-    -- Prime stack.
-    stack_size = 1
-    stack[1] = value
-    num_running_checkers = 1
-    root_union = 0
-    num_unions = 0
-    initial_unions = 0
-  initial_stack_size = stack_size
-  initial_num_running_checkers = num_running_checkers
-  initial_unions = num_unions
-
-  if num_running_checkers >= MAX_CHECKER_DEPTH
-    return "type checker recursed too many times (#{num_running_checkers} times). If this is okay, increase the MAX_CHECKER_DEPTH"
-
-  $debug do
-    print "running checker:\n\t#{checker_program_repr check_prog}"
-  with check_prog
-    local pc
-    bailing = false
-
-    pc = -1
-    while true
-      pc += 2
-      instruction = [pc]
-      if instruction == nil
-        break
-
-      if COLLECT_STATS
-        instruction_counts[instruction] = if v = instruction_counts[instruction]
-          v + 1
-        else
-          1
-
-      $debug do
-        print "stack state #{instruction}@#{pc} [#{stack_size}]:\n\t#{table.concat [ repr stack[i] for i = 1, stack_size], ', '}"
-
-      switch instruction
-        when C_PUSH
-          arg = [pc + 1]
-          if arg == V_NIL
-            arg = nil
-          stack_size += 1
-          stack[stack_size] = arg
-        when C_PUSH_METATABLE
-          mt = stack[stack_size].<>
-          stack_size += 1
-          stack[stack_size] = mt
-          keys_used[stack_size] = '<>'
-        when C_POP
-          stack[stack_size] = nil
-          keys_used[stack_size] = nil
-          stack_size -= 1
-        when C_ASSERT_NON_NIL
-          if stack[stack_size] == nil
-            $check_error "incorrect type: expected some but got nil"
-        when C_ASSERT_PRIMITIVE
-          ty = type stack[stack_size]
-          arg = [pc + 1]
-          if ty != arg
-            $check_error "incorrect type: expected #{arg} but got #{ty} (#{repr stack[stack_size]})"
-        when C_ASSERT_TABLE_LIKE
-          value = stack[stack_size]
-          ty = type value
-          if 'table' != ty and
-              'string' != ty and
-              (not value.<>? or not value.<index>?)
-            $check_error "incorrect type: expected indexable but got #{ty}"
-        when C_ASSERT_TRUTHY
-          if not stack[stack_size]
-            $check_error "incorrect type: expected a truthy value but got #{stack[stack_size]}"
-        when C_ASSERT_LEN
-          actual_len = #stack[stack_size-1]
-          counted_len = stack[stack_size]
-          if counted_len != actual_len
-            $check_error "incorrect type: expected array but got table (#{repr stack[stack_size]})"
-        when C_ASSERT_EQ
-          if stack[stack_size] != [pc + 1]
-            $check_error "incorrect type: expected #{type [pc + 1]} #{repr [pc + 1]} but got #{repr stack[stack_size]}"
-        when C_ASSERT_NEVER
-          $check_error 'never expected a value here'
-        when C_GET_FIELD
-          stack_size += 1
-          stack[stack_size] = stack[stack_size-2][stack[stack_size-1]]
-          keys_used[stack_size] = stack[stack_size-1]
-        when C_INCR
-          stack[stack_size] += 1
-        when C_DECR
-          stack[stack_size] -= 1
-        when C_NEXT
-          tab = stack[stack_size-1]
-          idx = stack[stack_size]
-          next_idx, value = next tab, idx
-          stack[stack_size] = next_idx
-          stack_size += 1
-          stack[stack_size] = value
-        when C_JMP
-          pc = [pc + 1] - 2
-        when C_JMP_IF_NIL
-          if not stack[stack_size]?
-            pc = [pc + 1] - 2
-        when C_PUSH_CHECKER
-          arg = [pc + 1]
-          checker = type_checkers[arg]
-          if not checker?
-            return "cannot typecheck: type #{arg} not defined"
-          if #checker == 2 and #check_prog == 2
-            -- Avoid infinite loop on undefined types
-            { ccmd, carg } = checker
-            if [pc] == ccmd and arg == carg
-              return "cannot typecheck: type #{arg} not defined"
-
-          num_running_checkers += 1
-          err = check checker, nil, false
-          num_running_checkers -= 1
-
-          if err?
-            if num_unions == 0
-              return err
-
-            bailing = true
-            pc = union_bail_jumps[num_unions] - 2
-        when C_CLEAR_BAILING
-          bailing = false
-        when C_SET_UNION_BAIL_TARGET
-          union_bail_jumps[num_unions] = [pc + 1]
-        when C_PUSH_UNION_CTX
-          num_unions += 1
-          union_depths[num_unions] = #stack
-          if num_unions == 1
-            root_union = [pc + 1]
-        when C_POP_UNION_CTX
-          union_bail_jumps[num_unions] = nil
-          union_depths[num_unions] = nil
-          num_unions -= 1
-
-          tmp_root_union = root_union
-          if num_unions == 0
-            root_union = nil
-          if bailing
-            if num_unions == 0
-              $check_error "incorrect type: expected #{tmp_root_union} but got #{type stack[stack_size]} (#{repr stack[stack_size]})"
-            else
-              $check_error! -- Unwind.
-        else
-          error "internal error: illegal type-checker VM instruction #{[pc]}@#{pc}"
-    $debug do
-      print "FINAL stack state #{check_prog[pc-2]}@#{pc-2} [#{stack_size}]:\n\t#{table.concat [ "#{i}:\t#{repr stack[i]}" for i = 1, stack_size], '\n\t'}"
-
-    ending_stack_size = stack_size
-    if root
-      -- Reset stack.
-      stack[1] = nil
-      stack_size = 0
-    if num_running_checkers != initial_num_running_checkers
-      error "internal error: checker depth incorrectly handled: expected #{initial_num_running_checkers} but got #{num_running_checkers}"
-    if ending_stack_size != initial_stack_size
-      error "internal error: value stack incorrectly handled (#{repr check_prog})"
-  nil
-
 user_types = {}
 export declare_type = (name, type_spec) ->
   if not name?
@@ -1358,7 +1010,6 @@ export declare_type = (name, type_spec) ->
     error "cannot redefine type '#{unprefixed_name}'"
   parsed_type = parse type_spec
   user_types[name] = parsed_type
-  type_checkers[name] = parsed_type\checker!\build!
 
 declare_type 'Self', 'some'
 
@@ -1380,16 +1031,11 @@ export declare_singleton_type = (value) ->
 
   ty = SingletonType name, value
   user_types[name] = ty
-  type_checkers[name] = ty\checker!\build!
 
 skip_typechecking = false
 export deactivate_typechecks = ->
   skip_typechecking = true
 
-export stats = ->
-  stats_arr = [:instruction, :count for instruction, count in pairs instruction_counts]
-  table.sort stats_arr, (a, b) -> a.count > b.count
-  stats_arr
 
 spec ->
   import 'shunt.spec_macros' as $
@@ -1991,18 +1637,6 @@ spec ->
 
     it 'checks never', ->
       $expect_that (-> (F '() -> !', ->)!), errors matches 'never expected a value here'
-
-  describe 'stats', ->
-    it 'has the correct type', ->
-      prev_collect_stats = COLLECT_STATS
-      COLLECT_STATS = true
-
-      T 'string', 'hello' -- Exercise the checker
-      stats_arr = stats!
-      $expect_that stats_arr, len gt 0
-      $expect_that stats_arr, each_value has_fields count: ge 0
-
-      COLLECT_STATS = prev_collect_stats
 
   describe 'is_valid_type_spec', ->
     it 'returns true on valid type specs', ->

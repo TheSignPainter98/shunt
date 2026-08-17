@@ -38,7 +38,7 @@ export class StateMachineBuilder
     @
 
   build: F '() => StateMachine', =>
-    if err = @validate!
+    if err := @validate!
       error "cannot build state machine: #{err}"
     @build_unchecked!
 
@@ -50,11 +50,11 @@ export class StateMachineBuilder
     if @_states[@_initial_state_name]._data_type != 'nil'
       return 'initial state has data present'
     if not @_endless
-      if err = @validate_end_states!
+      if err := @validate_end_states!
         return err
-    else if err = @validate_endless!
+    else if err := @validate_endless!
         return err
-    if err = @validate_transitions!
+    if err := @validate_transitions!
       return err
 
   validate_end_states: F '() => ?string', =>
@@ -211,7 +211,7 @@ export class StateMachineBuilder
           [] = "  __init[shape=point]"
           [] = "  __init -> #{initial_state_name}"
 
-          state_list = [ :state_name, :state for state_name, state in pairs states ]
+          state_list = [ { :state_name, :state } for state_name, state in pairs states ]
           table.sort state_list, (a, b) -> a.state_name < b.state_name
           for { :state_name, :state } in *state_list
             [] = ''
@@ -232,7 +232,7 @@ export class StateMachineBuilder
         lines = with {}
           [] = 'stateDiagram'
           [] = "  [*] --> #{initial_state_name}"
-          state_list = [ :state_name, :state for state_name, state in pairs states ]
+          state_list = [ { :state_name, :state } for state_name, state in pairs states ]
           table.sort state_list, (a, b) -> a.state_name < b.state_name
           for { :state_name, :state } in *state_list
             [] = "  #{state_name}"
@@ -343,7 +343,7 @@ export shallow_log_reporter = (prev_state, state) =>
       [] = prev_state.name
       [] = '->'
       [] = state.name
-      level_1_fields = [ :key, :value for key, value in pairs state.<index> ]
+      level_1_fields = [ { :key, :value } for key, value in pairs state.<index> ]
       table.sort level_1_fields, (a, b) -> a.key < b.key
       for { :key, :value } in *level_1_fields
         [] = '\n    '
@@ -362,7 +362,7 @@ export shallow_log_reporter = (prev_state, state) =>
           else
             [] = tostring value
         if value_type == 'table'
-          level_2_fields = [ :key2, :value2 for key2, value2 in pairs value ]
+          level_2_fields = [ { :key2, :value2 } for key2, value2 in pairs value ]
           table.sort level_2_fields, (a, b) -> a.key2 < b.key2
           for { :key2, :value2 } in *level_2_fields
             [] = '\n      '

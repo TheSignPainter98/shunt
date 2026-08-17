@@ -197,7 +197,7 @@ export class Subcommand
           if not flag_arg?
             return nil, "flag #{arg} expected an argument\n#{@_usage_message path}"
 
-          if transform = flag._transform
+          if transform := flag._transform
             transformed, err = transform flag_arg
             if err?
               return nil, "cannot parse '#{flag_arg}': #{err}\n#{@_usage_message path}"
@@ -209,8 +209,8 @@ export class Subcommand
           ret.<index>[flag._dest] = flag_value
         else
           ret[flag._dest] = flag_value
-      else if param = @_params[curr_param]
-        arg_value = if transform = param._transform
+      else if param := @_params[curr_param]
+        arg_value = if transform := param._transform
           transformed, err = transform arg
           if err?
             return nil, "failed to parse #{arg}: #{err}\n#{@_usage_message path}"
@@ -222,7 +222,7 @@ export class Subcommand
         else
           ret[param._dest] = arg_value
           curr_param += 1
-      else if command = subcommand_map[arg]
+      else if command := subcommand_map[arg]
         path[] = arg
         subcommand_ret, err = command\_parse [ a for a in *args[i+1,] ], global_flags, global_values, path
         if err?
@@ -235,7 +235,7 @@ export class Subcommand
     if ret._usage
       print @_usage_message path
       return nil, EXIT
-    if help = ret._help
+    if help := ret._help
       if help == true
         print @_help_message path
         return nil, EXIT
@@ -251,7 +251,7 @@ export class Subcommand
       if help.command == SELF
         print @_help_message path
         return nil, EXIT
-      if sc = subcommand_map[help.command]
+      if sc := subcommand_map[help.command]
         print sc\_help_message path
         return nil, EXIT
       return nil, "no such subcommand '#{help.command}'\n#{@_usage_message path}"
@@ -366,7 +366,7 @@ export class Subcommand
         return "duplicate subcommand name: #{dest}"
       arg_dests[dest] = true
 
-      if err = subcommand\_validate_spec false
+      if err := subcommand\_validate_spec false
         return err
 
     if #@_params > 0 and #@_subcommands > 0
@@ -429,7 +429,7 @@ export class Subcommand
         table.sort sorted_subcommands, (sc1, sc2) -> sc1._name < sc2._name
         for subcommand in *sorted_subcommands
           repr = subcommand\_repr!
-          if description = subcommand._description
+          if description := subcommand._description
             padding = ' '\rep longest_subommand_repr_len - #repr
             [] = "  #{repr}#{padding}  #{description}"
           else
@@ -444,11 +444,11 @@ export class Subcommand
           repr = param\_repr!
           padding = ' '\rep longest_param_repr_len - #repr
           description = param._description ?? ""
-          default_repr = if default = param._default
+          default_repr = if default := param._default
             " (default: #{default})"
           else
             ""
-          options_repr = if options = param._options
+          options_repr = if options := param._options
             " (one of: #{table.concat options, ', '})"
           else
             ""
@@ -490,7 +490,7 @@ export class Subcommand
             continue
 
           repr = flag\_long_repr!
-          if description = flag._description
+          if description := flag._description
             padding = ' '\rep longest_flag_repr_len - #repr
             [] = " #{repr}#{padding}  #{description}"
           else
@@ -534,7 +534,7 @@ export class ArgParser extends Subcommand
         subcommand\_add_auto_args!
     @_auto_args_added = true
 
-    if err = @_validate_spec!
+    if err := @_validate_spec!
       print err
       return nil, false
 

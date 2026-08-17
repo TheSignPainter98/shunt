@@ -5,7 +5,7 @@ if not rednet.isOpen!
   print 'no modem detected'
   return
 
-if monitor = peripheral.find 'monitor'
+if monitor := peripheral.find 'monitor'
   monitor.clear!
   monitor.setTextScale 0.6
 

@@ -8,7 +8,7 @@ export CONFIG_FILE = 'shunt.toml'
 
 declare_type 'StoredConfig', [[{
   <>: {
-    __raw: string,
+    raw: string,
   },
 }]]
 
@@ -28,7 +28,7 @@ export config = F '() -> <?StoredConfig, ?string>', ->
       if err?
         return nil, err
       cached_config.<> = {}
-      cached_config.<raw> = raw
+      cached_config.<>.raw = raw
 
   cached_config, nil
 

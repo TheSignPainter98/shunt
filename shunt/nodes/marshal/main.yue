@@ -309,7 +309,7 @@ export class Marshal
     local resp
     if not name?
       resp = @pc\id!
-    else if id = (@resource_orchestrator\factory name)?.pc_id
+    else if id := (@resource_orchestrator\factory name)?.pc_id
       resp = id
     else
       resp = "no known factory '#{name}'"
@@ -549,7 +549,7 @@ spec ->
         EXPECTED_FACTORIES = 4
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -715,7 +715,7 @@ spec ->
         TRAIN_NAME = 'some-train-name'
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -759,7 +759,7 @@ spec ->
         TRAIN_NAME = 'some-train-name'
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -804,7 +804,7 @@ spec ->
         MARSHAL_PC_ID = 2
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -835,7 +835,7 @@ spec ->
         FACTORY_PC_ID = 12345
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -885,7 +885,7 @@ spec ->
         RAW = '[config]\n'
 
         config =
-          <raw>: RAW
+          <>: { raw: RAW }
           marshal:
             network: 'mainline'
         uplink = Uplink TestUplinkBackend
@@ -919,7 +919,7 @@ spec ->
         ]]
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           marshal: {}
         uplink = Uplink TestUplinkBackend
           to_receive:
@@ -943,7 +943,7 @@ spec ->
           $expect_that \ut_config!, deep_eq
             marshal:
               key: 'value'
-          $expect_that \ut_config!.<raw>, eq NEW_RAW
+          $expect_that \ut_config!.<>.raw, eq NEW_RAW
 
       it 'rejects invalid config', ->
         idemp_tok = IdempotenceToken!
@@ -956,7 +956,7 @@ spec ->
         ]]
 
         config =
-          <raw>: ORIGINAL_RAW
+          <>: { raw: ORIGINAL_RAW }
           marshal: {}
         uplink = Uplink TestUplinkBackend
           to_receive:
@@ -974,10 +974,10 @@ spec ->
             id: eq REQUESTER_PC_ID
             packet: has_fields
               idemp_tok: eq idemp_tok
-              error_reason: matches 'at field %.marshal'
+              error_reason: matches 'incorrect type: expected table but got nil'
             protocol: eq SetConfigResponse::protocol!
           $expect_that \ut_config!, deep_eq config -- Unchanged
-          $expect_that \ut_config!.<raw>, eq ORIGINAL_RAW
+          $expect_that \ut_config!.<>.raw, eq ORIGINAL_RAW
 
     it 'avoids spam', ->
       RESOURCE = 'minecraft:dirt'
@@ -1083,7 +1083,7 @@ spec ->
 
       resend_cooldown_seconds = 4096
       config =
-        <raw>: ''
+        <>: { raw: '' }
         marshal:
           :resend_cooldown_seconds
 

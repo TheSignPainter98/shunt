@@ -108,6 +108,7 @@ class ImportBlockCheck
 
 class ImportBlockKind extends ImportBlockCheck
   on_block_end: F '([Line]) => <>', (block) =>
+
     if not @is_mixed_form block
       return
 
@@ -117,14 +118,15 @@ class ImportBlockKind extends ImportBlockCheck
   is_mixed_form: F '([Line]) => boolean', (block) =>
     form = nil
     for line in *block
-      line_form = if line.content\match 'import .* from require'
-        'import-from-require'
+      local line_form
+      if line.content\match 'import .* from require'
+        line_form = 'import-from-require'
       else if line.content\match 'import .* from %w+'
-        'import-from-value'
+        line_form = 'import-from-value'
       else if line.content\match 'import .* as '
-        'import-as'
+        line_form = 'import-as'
       else if line.content\match 'import'
-        'import'
+        line_form = 'import'
       else
         Declare::error with Error 'non-standard import statement'
           \at line
