@@ -80,7 +80,7 @@ class SourceFile
     for line in io.lines @path
       lines[] = line
 
-      if require_call_arg = line\match 'require%(([^)]*)%)'
+      if require_call_arg := line\match 'require%(([^)]*)%)'
         mod = require_call_arg\sub 2, -2
         if not mod\match '^[a-zA-Z0-9._]*$'
           error "cannot use '#{mod}' as a module name"
@@ -124,7 +124,7 @@ class SourceFile
         [] = @fmt_line lineno, line
 
   fmt_line: (lineno, line) =>
-    if line_content, src_lineno = line\match '(.*) %-%- ([0-9]+)$'
+    if line_content, src_lineno := line\match '(.*) %-%- ([0-9]+)$'
       "#{line_content} -- #{@yue_path ?? @path}:#{src_lineno}"
     else
       line

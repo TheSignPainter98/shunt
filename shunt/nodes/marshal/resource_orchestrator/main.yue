@@ -234,12 +234,11 @@ export class ResourceOrchestrator
     { :pc_id, :name, :stations, :stockpile } = heartbeat
 
     factory_status = @factories[name]
-    seen_before = factory_status?
-    @factories[name] = T 'Factory', with factory_status ?? :name, :pc_id
-      if seen_before and pc_id != .pc_id
-        log -> "temporarily ignoring possible imposter for factory #{name}: last known PC was ##{.pc_id}, got #{pc_id}"
-        return
+    if seen_before and pc_id != factory_status.pc_id
+      log -> "temporarily ignoring possible imposter for factory #{name}: last known PC was ##{factory_status.pc_id}, got #{pc_id}"
+      return
 
+    @factories[name] = T 'Factory', with factory_status ?? :name, :pc_id
       .last_seen_epoch = @epoch
       .stations = stations
       .present_trains = present_trains

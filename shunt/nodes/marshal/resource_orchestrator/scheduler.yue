@@ -302,7 +302,7 @@ export class ScheduleGenerator
         schedules = with Queue 'ScheduleCandidate'
           for schedule in *schedules
             \enqueue schedule
-        if schedule = schedules\dequeue!
+        if schedule := schedules\dequeue!
           {
             train_addr:
               name: train_name
@@ -326,7 +326,7 @@ export class ScheduleGenerator
 
   on_proposing_schedule: F '() => <>', =>
     { :schedules } = @sm.state
-    if schedule = schedules\dequeue!
+    if schedule := schedules\dequeue!
       {
         train_addr:
           name: train_name

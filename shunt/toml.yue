@@ -157,7 +157,7 @@ class Key
   new: (@parts) =>
 
   acquire_target: (tab) =>
-    for part in *@parts[,-1]
+    for part in *@parts[1, #@parts - 1]
       if not tab[part]?
         tab[part] = {}
       tab = tab[part]
@@ -191,39 +191,39 @@ class Lexer
     @peeked = nil
     @tokens = coroutine.wrap ->
       while @index <= #input
-        ty, value, bytes_consumed = if comment = input\match '^#[^\r\n]*', @index
+        ty, value, bytes_consumed = if comment := input\match '^#[^\r\n]*', @index
           nil, nil, #comment
-        else if whitespace = input\match '^[ \t]+', @index
+        else if whitespace := input\match '^[ \t]+', @index
           nil, nil, #whitespace
-        else if string = input\match "^'''([^']*)'''", @index
+        else if string := input\match "^'''([^']*)'''", @index
           T_STRING, string, #string + 6
-        else if string = input\match "^'([^'\r\n]*)'", @index
+        else if string := input\match "^'([^'\r\n]*)'", @index
           T_STRING, string, #string + 2
-        else if number = input\match '^%-?[0-9]*%.[0-9]+', @index
+        else if number := input\match '^%-?[0-9]*%.[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if number = input\match '^%-?[0-9]+', @index
+        else if number := input\match '^%-?[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if boolean_true = input\match '^true', @index
+        else if boolean_true := input\match '^true', @index
           T_BOOLEAN, true, #boolean_true
-        else if boolean_false = input\match '^false', @index
+        else if boolean_false := input\match '^false', @index
           T_BOOLEAN, false, #boolean_false
-        else if key = input\match '^[a-zA-Z0-9_-]+', @index
+        else if key := input\match '^[a-zA-Z0-9_-]+', @index
           T_KEY_LITERAL, key, #key
-        else if match = input\match '^=', @index
+        else if match := input\match '^=', @index
           T_EQUALS, nil, #match
-        else if match = input\match '^{', @index
+        else if match := input\match '^{', @index
           T_BRACE_OPEN, nil, #match
-        else if match = input\match '^}', @index
+        else if match := input\match '^}', @index
           T_BRACE_CLOSE, nil, #match
-        else if match = input\match '^%[', @index
+        else if match := input\match '^%[', @index
           T_BRACKET_OPEN, nil, #match
-        else if match = input\match '^]', @index
+        else if match := input\match '^]', @index
           T_BRACKET_CLOSE, nil, #match
-        else if match = input\match '^,', @index
+        else if match := input\match '^,', @index
           T_COMMA, nil, #match
-        else if match = input\match '^%.', @index
+        else if match := input\match '^%.', @index
           T_DOT, nil, #match
-        else if match = input\match '^[\r\n]', @index
+        else if match := input\match '^[\r\n]', @index
           T_NEWLINE, nil, #match
         else
           error "unexpected character '#{input\sub @index, @index}' in toml '#{input}'"

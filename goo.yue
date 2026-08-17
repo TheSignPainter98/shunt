@@ -14,11 +14,11 @@ main = (args) ->
   if args.verbose
     log = print
 
-  if ball_args = args.ball
+  if ball_args := args.ball
     ball ball_args
-  else if splat_args = args.splat
+  else if splat_args := args.splat
     splat splat_args
-  else if list_args = args.list
+  else if list_args := args.list
     list list_args
 
 parse_args = (args) ->

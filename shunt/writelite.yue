@@ -352,7 +352,7 @@ class PageCache
     @lru_map[offset] = @lru_counter
     @lru_counter += 1
 
-    if page = @cached_pages[offset]
+    if page := @cached_pages[offset]
       return page
 
     if @num_cached_pages >= @max_cached_pages
@@ -796,7 +796,7 @@ class Serialiser
         fragments[] = TABLE_REF_TAG_CHAR
 
         -- Check for already-reached tables
-        if ref = @refs[to_write]
+        if ref := @refs[to_write]
           @write_impl ref, fragments
           return
 
@@ -1137,7 +1137,7 @@ spec ->
         file\open!
         @files[path] = file
         file, nil, nil
-      else if file = @files[path]
+      else if file := @files[path]
         file\open!
         file, nil, nil
       else
@@ -1926,11 +1926,11 @@ spec ->
           ret
       * name: 'key-tree-table'
         value:
-          [hello: 'there']: 'world'
+          [{hello: 'there'}]: 'world'
         check: (actual, value) ->
-          actual_structure = [ :key, :value for key, value in pairs actual ]
+          actual_structure = [ { :key, :value } for key, value in pairs actual ]
           for kv in *actual_structure
-            kv.key = [ :key, :value for key, value in pairs kv.key ]
+            kv.key = [ { :key, :value } for key, value in pairs kv.key ]
           $expect_that actual_structure, deep_eq {{
             key:
               * key: 'hello'
@@ -1943,7 +1943,7 @@ spec ->
           ret[ret] = true
           ret
         check: (actual, value) ->
-          keys = [ :key for key, _ in pairs actual ]
+          keys = [ { :key } for key, _ in pairs actual ]
           $assert_that keys, len eq 1
 
           { { :key } } = keys

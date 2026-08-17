@@ -26,11 +26,8 @@ export apply_compat = ->
       return f
 
   os.remove ??= (path) ->
-    try
-      fs.delete path
-      return true
-    catch _
-      return false
+    ok, err = try fs.delete path
+    ok
 
   os.rename ??= (src, dest) ->
     fs.move src, dest
@@ -137,25 +134,25 @@ export apply_compat = ->
   textutils.deserialise ??= (raw) ->
     index = 1
     deserialise = ->
-      if token = raw\match '^null', index
+      if token := raw\match '^null', index
         index += #token
         nil
-      else if token = raw\match '^true', index
+      else if token := raw\match '^true', index
         index += #token
         true
-      else if token = raw\match '^false', index
+      else if token := raw\match '^false', index
         index += #token
         false
-      else if number = raw\match '^[0-9]+%.[0-9]+', index
+      else if number := raw\match '^[0-9]+%.[0-9]+', index
         index += #number
         tonumber number
-      else if number = raw\match '^[0-9]+', index
+      else if number := raw\match '^[0-9]+', index
         index += #number
         tonumber number
-      else if string = raw\match '^"([^"]*)"', index
+      else if string := raw\match '^"([^"]*)"', index
         index += 2 + #string
         string
-      else if token = raw\match '^%[', index
+      else if token := raw\match '^%[', index
         index += 1
         with {}
           first = true

@@ -209,7 +209,7 @@ class Factory
 
   on_get_config_request: F '(GetConfigRequest) => <>', (packet) =>
     { :idemp_tok, :pc_id } = packet
-    @uplink\send_to pc_id, GetConfigResponse idemp_tok, @config.<raw>
+    @uplink\send_to pc_id, GetConfigResponse idemp_tok, @config.<>.raw
 
   on_set_config_request: F '(SetConfigRequest) => <>', (packet) =>
     { :idemp_tok, :pc_id, :raw } = packet
@@ -224,7 +224,7 @@ class Factory
       return
 
     config.<> = {}
-    config.<raw> = raw
+    config.<>.raw = raw
     @set_config config
     @uplink\send_to pc_id, SetConfigResponse idemp_tok, nil
 
@@ -387,7 +387,7 @@ spec ->
       new_name = nil
 
       config =
-        <raw>: ''
+        <>: { raw: '' }
         factory:
           name: CONFIG_NAME
           network: 'mainline'
@@ -422,7 +422,7 @@ spec ->
 
       PC_NAME = 'test-factory-name'
       config =
-        <raw>: ''
+        <>: { raw: '' }
         factory:
           name: PC_NAME
           network: 'mainline'
@@ -475,7 +475,7 @@ spec ->
       FACTORY_NAME = 'test-factory-name'
       present_train_name = TRAIN_NAME
       config =
-        <raw>: ''
+        <>: { raw: '' }
         factory:
           name: FACTORY_NAME
           network: 'mainline'
@@ -522,7 +522,7 @@ spec ->
         PC_NAME = 'test-factory-name'
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           factory:
             name: PC_NAME
             network: 'mainline'
@@ -603,7 +603,7 @@ spec ->
         RAW = '[config]\n'
 
         config =
-          <raw>: RAW
+          <>: { raw: RAW }
           factory:
             name: FACTORY_NAME
           stockpile: {}
@@ -647,7 +647,7 @@ spec ->
         "
 
         config =
-          <raw>: ''
+          <>: { raw: '' }
           factory:
             name: FACTORY_NAME
           stockpile: {}
@@ -678,7 +678,7 @@ spec ->
               name: NEW_FACTORY_NAME
             stations: {}
             stockpile: {}
-          $expect_that .config.<raw>, eq NEW_RAW
+          $expect_that .config.<>.raw, eq NEW_RAW
           $expect_that \name!, eq NEW_FACTORY_NAME
           $expect_that pc\name!, eq NEW_FACTORY_NAME
 
@@ -694,7 +694,7 @@ spec ->
 
         ORIGINAL_RAW = 'original raw config'
         config =
-          <raw>: ORIGINAL_RAW
+          <>: { raw: ORIGINAL_RAW }
           factory:
             name: FACTORY_NAME
           stockpile: {}
@@ -718,4 +718,4 @@ spec ->
               error_reason: matches 'expected table but got nil'
             protocol: eq SetConfigResponse::protocol!
           $expect_that .config, deep_eq config
-          $expect_that .config.<raw>, eq ORIGINAL_RAW
+          $expect_that .config.<>.raw, eq ORIGINAL_RAW

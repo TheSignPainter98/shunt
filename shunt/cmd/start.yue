@@ -40,14 +40,14 @@ export main = F '({}) -> <>', (args) ->
       if \upgrade_available!
         \upgrade_now!
 
-  to_spam = if cfg.marshal?
-    -> marshal.main cfg
+  if cfg.marshal?
+    to_spam = -> marshal.main cfg
   else if cfg.display?
-    -> display.main cfg
+    to_spam = -> display.main cfg
   else if cfg.factory?
-    -> factory.main cfg
+    to_spam = -> factory.main cfg
   else if cfg.ledger?
-    -> ledger.main cfg
+    to_spam = -> ledger.main cfg
   else
     print 'cannot detect instance type'
     return

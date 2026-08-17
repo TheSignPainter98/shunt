@@ -514,7 +514,7 @@ class Contains
   explain_match: (actual) =>
     if 'table' != type actual
       "which is a #{type actual}"
-    else if match = @find_match actual
+    else if match := @find_match actual
       "which contains #{repr match} #{@inner\explain_match match}"
     else
       "which does not contain any #{@pretty_kind} which #{@inner\describe!}"
@@ -553,7 +553,7 @@ class Each
   explain_match: (actual) =>
     if 'table' != type actual
       "is a #{actual}"
-    else  if non_match = @find_non_match actual
+    else  if non_match := @find_non_match actual
       "in which some element #{@inner\describe false}"
     else
       "in which each element #{@inner\describe true}"

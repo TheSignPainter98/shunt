@@ -39,6 +39,6 @@ export subcommand = with Subcommand 'debug'
         opts
 
 export main = F '({}) -> <>', (args) ->
-  if mermaid = args.mermaid
+  if mermaid := args.mermaid
     print state_machines[mermaid.which]!\to_mermaid!
   return

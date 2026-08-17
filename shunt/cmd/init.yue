@@ -75,7 +75,7 @@ spec ->
 
   import eq, has_fields, has_type, no_errors from matchers
 
-  configs = [:name, :raw_fn for name, raw_fn in pairs default_config_by_type]
+  configs = [ {:name, :raw_fn} for name, raw_fn in pairs default_config_by_type]
   table.sort configs, (a, b) -> a.name < b.name
 
   for config in *configs

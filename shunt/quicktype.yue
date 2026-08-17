@@ -178,7 +178,7 @@ export class Parser
     while options[i]
       option = options[i]
       if option.token == next_token.type
-        return if action = option.action
+        return if action := option.action
           action!
         else
           @expect option.token
@@ -317,7 +317,7 @@ class TypeSpecParser extends Parser
         ty = 'methods'
       error "#{ty} cannot be table-like"
 
-    for ty in *types[,-1]
+    for ty in *types[1, #types - 1]
       if ty\is Remainder
         error 'varargs can only be declared at end of a param type list'
 
@@ -344,7 +344,7 @@ class TypeSpecParser extends Parser
           types = @parse_repeat_separated @\parse_function_io_type, T_COMMA, separator_trails_before: T_ANGLE_CLOSE
           @expect T_ANGLE_CLOSE
 
-          for ty in *types[,-1]
+          for ty in *types[1, #types - 1]
             if ty\is Remainder
               error 'variable returns can only be declared at end of a return type list'
 
@@ -470,59 +470,59 @@ class Lexer
     @peeked = nil
     @tokens = coroutine.wrap ->
       while @index <= #type_spec
-        ty, value, bytes_consumed = if match = type_spec\match '^%-%-[^\r\n]*', @index
+        ty, value, bytes_consumed = if match := type_spec\match '^%-%-[^\r\n]*', @index
           nil, nil, #match
-        else if whitespace = type_spec\match '^[ \t\r\n]+', @index
+        else if whitespace := type_spec\match '^[ \t\r\n]+', @index
           nil, nil, #whitespace
-        else if match = type_spec\match '^%(', @index
+        else if match := type_spec\match '^%(', @index
           T_PAREN_OPEN, nil, #match
-        else if match = type_spec\match '^%)', @index
+        else if match := type_spec\match '^%)', @index
           T_PAREN_CLOSE, nil, #match
-        else if match = type_spec\match '^,', @index
+        else if match := type_spec\match '^,', @index
           T_COMMA, nil, #match
-        else if match = type_spec\match '^{', @index
+        else if match := type_spec\match '^{', @index
           T_BRACE_OPEN, nil, #match
-        else if match = type_spec\match '^}', @index
+        else if match := type_spec\match '^}', @index
           T_BRACE_CLOSE, nil, #match
-        else if match = type_spec\match '^%[', @index
+        else if match := type_spec\match '^%[', @index
           T_BRACKET_OPEN, nil, #match
-        else if match = type_spec\match '^]', @index
+        else if match := type_spec\match '^]', @index
           T_BRACKET_CLOSE, nil, #match
-        else if match = type_spec\match '^:', @index
+        else if match := type_spec\match '^:', @index
           T_COLON, nil, #match
-        else if match = type_spec\match '^!', @index
+        else if match := type_spec\match '^!', @index
           T_BANG, nil, #match
-        else if match = type_spec\match '^->', @index
+        else if match := type_spec\match '^->', @index
           T_THIN_ARROW, nil, #match
-        else if match = type_spec\match '^=>', @index
+        else if match := type_spec\match '^=>', @index
           T_FAT_ARROW, nil, #match
-        else if match = type_spec\match '^%.%.%.', @index
+        else if match := type_spec\match '^%.%.%.', @index
           T_DOTDOTDOT, nil, #match
-        else if match = type_spec\match '^<', @index
+        else if match := type_spec\match '^<', @index
           T_ANGLE_OPEN, nil, #match
-        else if match = type_spec\match '^>', @index
+        else if match := type_spec\match '^>', @index
           T_ANGLE_CLOSE, nil, #match
-        else if match = type_spec\match '^?', @index
+        else if match := type_spec\match '^?', @index
           T_QUESTION, nil, #match
-        else if match = type_spec\match '^+', @index
+        else if match := type_spec\match '^+', @index
           T_PLUS, nil, #match
-        else if match = type_spec\match '^|', @index
+        else if match := type_spec\match '^|', @index
           T_PIPE, nil, #match
-        else if match = type_spec\match '^true', @index
+        else if match := type_spec\match '^true', @index
           T_BOOLEAN, true, #match
-        else if match = type_spec\match '^false', @index
+        else if match := type_spec\match '^false', @index
           T_BOOLEAN, false, #match
-        else if prefixed_name = type_spec\match '^([a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_]%.[a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_])', @index
+        else if prefixed_name := type_spec\match '^([a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_]%.[a-zA-Z_][a-zA-Z0-9_]*[a-zA-Z0-9_])', @index
           T_PREFIXED_NAME, prefixed_name, #prefixed_name
-        else if name = type_spec\match '^([a-zA-Z_][a-zA-Z0-9_-]*[a-zA-Z0-9_])', @index
+        else if name := type_spec\match '^([a-zA-Z_][a-zA-Z0-9_-]*[a-zA-Z0-9_])', @index
           T_NAME, name, #name
-        else if number = type_spec\match '^%-?[0-9]*%.[0-9]+', @index
+        else if number := type_spec\match '^%-?[0-9]*%.[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if number = type_spec\match '^%-?[0-9]+', @index
+        else if number := type_spec\match '^%-?[0-9]+', @index
           T_NUMBER, (assert tonumber number), #number
-        else if string = type_spec\match [[^"([^"]*)"]], @index
+        else if string := type_spec\match [[^"([^"]*)"]], @index
           T_STRING, string, #string + 2
-        else if match = type_spec\match '^~', @index
+        else if match := type_spec\match '^~', @index
           T_TILDE, nil, #match
         else
           error "unexpected character '#{type_spec\sub @index, @index}' in type spec '#{type_spec}'"
@@ -614,7 +614,7 @@ prefixed_named_type = (prefixed_name) ->
 
 class Is
   is: (ty) =>
-    @.<class>.__name == ty.__base.__class.__name
+    @__class.__name == ty.__base.__class.__name
 
 class Primitive using Is
   new: (@name) =>
@@ -891,26 +891,26 @@ class Function using Is
     @_return_checkers = nil
 
   param_checkers: =>
-    if param_checkers = @_param_checkers
+    if param_checkers := @_param_checkers
       return param_checkers
     param_checkers = with <>: {}
       for param_type in *@param_types
         [] = param_type\checker!\build!
       if @param_types.<>?
-        if remainder_type = @remainder_param_type
+        if remainder_type := @remainder_param_type
           remainder_type_checker = remainder_type\checker!\build!
           .<index> = => remainder_type_checker
     @_param_checkers = param_checkers
     param_checkers
 
   return_checkers: =>
-    if return_checkers = @_return_checkers
+    if return_checkers := @_return_checkers
       return return_checkers
     return_checkers = with <>: {}
       for return_type in *@return_types
         [] = return_type\checker!\build!
       if @return_types.<>?
-        if remainder_type = @remainder_return_type
+        if remainder_type := @remainder_return_type
           remainder_type_checker = remainder_type\checker!\build!
           .<index> = => remainder_type_checker
     @_return_checkers = return_checkers
@@ -1196,7 +1196,7 @@ check = (check_prog, value, root=true) ->
         break
 
       if COLLECT_STATS
-        instruction_counts[instruction] = if v = instruction_counts[instruction]
+        instruction_counts[instruction] = if v := instruction_counts[instruction]
           v + 1
         else
           1
@@ -1387,7 +1387,7 @@ export deactivate_typechecks = ->
   skip_typechecking = true
 
 export stats = ->
-  stats_arr = [:instruction, :count for instruction, count in pairs instruction_counts]
+  stats_arr = [ {:instruction, :count} for instruction, count in pairs instruction_counts]
   table.sort stats_arr, (a, b) -> a.count > b.count
   stats_arr
 
