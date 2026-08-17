@@ -632,17 +632,18 @@ class Never using Is
 
 class UserType using Is
   new: (@name) =>
+    @cached_type = nil
 
   __tostring: => @name
 
   check: (value) =>
-    parsed_user_type = user_types[@name]
-    if not parsed_user_type?
+    @cached_type ??= user_types[@name]
+    if not @cached_type?
       return "cannot typecheck: type #{@name} not defined"
     if check_depth >= MAX_CHECKER_DEPTH
       return "type checker recursed too many times (#{MAX_CHECKER_DEPTH} times). If this is okay, increase the MAX_CHECKER_DEPTH"
     check_depth += 1
-    err = parsed_user_type\check value
+    err = @cached_type\check value
     check_depth -= 1
     err
 
