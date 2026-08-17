@@ -974,7 +974,7 @@ spec ->
             id: eq REQUESTER_PC_ID
             packet: has_fields
               idemp_tok: eq idemp_tok
-              error_reason: matches 'at field %.marshal'
+              error_reason: matches 'incorrect type: expected table but got nil'
             protocol: eq SetConfigResponse::protocol!
           $expect_that \ut_config!, deep_eq config -- Unchanged
           $expect_that \ut_config!.<>.raw, eq ORIGINAL_RAW
